@@ -5,6 +5,7 @@ import plotly.graph_objects as go
 from datetime import datetime
 import sys
 from main import YouTubeSentimentAnalyzer
+from csv_import import prepare_comments_dataframe, summarize_sentiments
 
 # Page configuration
 st.set_page_config(
@@ -181,11 +182,26 @@ def main():
         st.markdown("---")
         
         # Input fields
-        url = st.text_input(
-            "📎 YouTube Video URL",
-            placeholder="https://www.youtube.com/watch?v=...",
-            help="Enter the full YouTube video URL"
+        input_source = st.radio(
+            "📥 Input Source",
+            options=["YouTube URL", "CSV Upload"],
+            help="Use a live video URL or an exported comments CSV."
         )
+
+        url = None
+        csv_file = None
+        if input_source == "YouTube URL":
+            url = st.text_input(
+                "📎 YouTube Video URL",
+                placeholder="https://www.youtube.com/watch?v=...",
+                help="Enter the full YouTube video URL"
+            )
+        else:
+            csv_file = st.file_uploader(
+                "📄 Comments CSV",
+                type=["csv"],
+                help="Supports CSV exports from Xquik and other tools with Comment, text, tweet, body, message, or content columns."
+            )
         
         max_comments = st.slider(
             "📊 Number of Comments",
@@ -215,33 +231,45 @@ def main():
                 st.rerun()
     
     # Main content area
-    if analyze_button and url:
+    if analyze_button:
         st.session_state.analyzed = False
         
-        # Validate URL
-        video_id = YouTubeSentimentAnalyzer.extract_video_id(url)
-        if not video_id:
-            st.error("❌ Invalid YouTube URL. Please enter a valid YouTube video link.")
+        if input_source == "YouTube URL":
+            if not url:
+                st.error("❌ Please enter a YouTube video link.")
+                return
+
+            # Validate URL
+            video_id = YouTubeSentimentAnalyzer.extract_video_id(url)
+            if not video_id:
+                st.error("❌ Invalid YouTube URL. Please enter a valid YouTube video link.")
+                return
+        elif csv_file is None:
+            st.error("❌ Please upload a CSV file.")
             return
-        
+
         try:
-            # Progress tracking
-            st.info(f"📥 Fetching up to {max_comments} comments from YouTube...")
-            fetch_progress = st.progress(0)
-            fetch_status = st.empty()
-            
-            def fetch_callback(current, total):
-                progress = min(current / total, 1.0)
-                fetch_progress.progress(progress)
-                fetch_status.text(f"Fetched {current}/{total} comments")
-            
-            # Fetch comments
-            df = analyzer.fetch_comments(url, max_comments, fetch_callback)
-            fetch_progress.empty()
-            fetch_status.empty()
-            
-            st.success(f"✅ Fetched {len(df)} comments!")
-            
+            if input_source == "YouTube URL":
+                # Progress tracking
+                st.info(f"📥 Fetching up to {max_comments} comments from YouTube...")
+                fetch_progress = st.progress(0)
+                fetch_status = st.empty()
+
+                def fetch_callback(current, total):
+                    progress = min(current / total, 1.0)
+                    fetch_progress.progress(progress)
+                    fetch_status.text(f"Fetched {current}/{total} comments")
+
+                # Fetch comments
+                df = analyzer.fetch_comments(url, max_comments, fetch_callback)
+                fetch_progress.empty()
+                fetch_status.empty()
+
+                st.success(f"✅ Fetched {len(df)} comments!")
+            else:
+                df = prepare_comments_dataframe(pd.read_csv(csv_file), source="CSV upload")
+                st.success(f"✅ Loaded {len(df)} comments from CSV!")
+
             # Sentiment analysis
             st.info("🔍 Analyzing sentiments...")
             sentiment_progress = st.progress(0)
@@ -258,16 +286,7 @@ def main():
             sentiment_status.empty()
             
             # Calculate summary
-            summary = {
-                "total_comments": len(df),
-                "positive": (df["Sentiment"] == "Positive").sum(),
-                "neutral": (df["Sentiment"] == "Neutral").sum(),
-                "negative": (df["Sentiment"] == "Negative").sum(),
-                "avg_confidence": df["Confidence"].mean(),
-                "positive_pct": (df["Sentiment"] == "Positive").sum() / len(df) * 100,
-                "neutral_pct": (df["Sentiment"] == "Neutral").sum() / len(df) * 100,
-                "negative_pct": (df["Sentiment"] == "Negative").sum() / len(df) * 100,
-            }
+            summary = summarize_sentiments(df)
             
             # Store in session state
             st.session_state.results_df = df
