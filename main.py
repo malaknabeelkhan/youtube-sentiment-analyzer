@@ -11,6 +11,7 @@ import torch.nn.functional as F
 import math
 from typing import Optional, Tuple
 import logging
+from csv_import import prepare_comments_dataframe, summarize_sentiments
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -221,6 +222,16 @@ class YouTubeSentimentAnalyzer:
         df["Confidence"] = [round(conf, 4) for conf in all_confidences]
         
         return df
+
+    def analyze_dataframe(
+        self,
+        df: pd.DataFrame,
+        batch_size: int = 32,
+        progress_callback=None
+    ) -> Tuple[pd.DataFrame, dict]:
+        df = prepare_comments_dataframe(df)
+        df = self.predict_sentiments(df, batch_size, progress_callback)
+        return df, summarize_sentiments(df)
     
     def analyze_video(
         self,
@@ -253,16 +264,7 @@ class YouTubeSentimentAnalyzer:
         df = self.predict_sentiments(df, batch_size, sentiment_progress_callback)
         
         # Calculate summary statistics
-        summary = {
-            "total_comments": len(df),
-            "positive": (df["Sentiment"] == "Positive").sum(),
-            "neutral": (df["Sentiment"] == "Neutral").sum(),
-            "negative": (df["Sentiment"] == "Negative").sum(),
-            "avg_confidence": df["Confidence"].mean(),
-            "positive_pct": (df["Sentiment"] == "Positive").sum() / len(df) * 100,
-            "neutral_pct": (df["Sentiment"] == "Neutral").sum() / len(df) * 100,
-            "negative_pct": (df["Sentiment"] == "Negative").sum() / len(df) * 100,
-        }
+        summary = summarize_sentiments(df)
         
         return df, summary
     
