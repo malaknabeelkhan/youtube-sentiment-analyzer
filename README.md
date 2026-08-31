@@ -82,12 +82,12 @@ Whether you’re:
    ```python
    from transformers import AutoTokenizer, AutoModelForSequenceClassification
 
-   model_name = "cardiffnlp/twitter-xlm-roberta-base-sentiment"
-   tokenizer = AutoTokenizer.from_pretrained(model_name)
-   model = AutoModelForSequenceClassification.from_pretrained(model_name)
+model_name = "cardiffnlp/twitter-xlm-roberta-base-sentiment"
+tokenizer = AutoTokenizer.from_pretrained(model_name)
+model = AutoModelForSequenceClassification.from_pretrained(model_name)
 
-   tokenizer.save_pretrained("./saved_xlm_model")
-   model.save_pretrained("./saved_xlm_model")
+tokenizer.save_pretrained("./saved_xlm_model")
+model.save_pretrained("./saved_xlm_model")
    ```
 
 5. **Start the app**
